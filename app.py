@@ -25,7 +25,11 @@ with st.sidebar:
     max_daily_loss = st.slider("Daily loss limit (%)", 1.0, 10.0, 2.0, 0.5)
     symbols = st.multiselect("Markets to monitor", list(DEFAULT_ASSETS.keys()),
                              default=list(DEFAULT_ASSETS.keys()))
-    interval = st.selectbox("Candle interval", ["5m", "15m", "30m", "60m"], index=1)
+    interval = st.selectbox(
+    "Candle interval",
+    ["60m"],
+    index=0
+)
     st.caption("Yahoo Finance data can be delayed, incomplete or unavailable. This is a research prototype.")
     if st.button("Reset paper account", type="secondary"):
         state["broker_state"] = PaperBroker.initial_state(starting_cash)
