@@ -114,15 +114,29 @@ class PaperBroker:
         return self.equity(prices) <= self.day_start_equity * (1 - self.max_daily_loss)
 
     def close(self, symbol, price, reason):
-        p = self.positions.pop(symbol)
-        gross = (price - p["entry"]) * p["qty"]
-        fee = abs(price * p["qty"]) * 0.001
-        net = gross - fee
-        self.cash += p["qty"] * price - fee
-        self.realized += net
-        return {"time": datetime.now(timezone.utc).isoformat(), "symbol": symbol,
-                "side": "SELL/CLOSE", "qty": p["qty"], "price": price,
-                "pnl": net, "reason": reason}
+    p = self.positions.pop(symbol)
+
+    gross = (price - p["entry"]) * p["qty"]
+
+    entry_fee = p.get("entry_fee", p["entry"] * p["qty"] * 0.001)
+    exit_fee = abs(price * p["qty"]) * 0.001
+
+    total_fees = entry_fee + exit_fee
+    net = gross - total_fees
+
+    self.cash += p["qty"] * price - exit_fee
+    self.realized += net
+
+    return {
+        "time": datetime.now(timezone.utc).isoformat(),
+        "symbol": symbol,
+        "side": "SELL/CLOSE",
+        "qty": p["qty"],
+        "price": price,
+        "pnl": net,
+        "fees": total_fees,
+        "reason": reason
+    }
 
     def open(self, symbol, price, atr, reason):
     if symbol in self.positions or len(self.positions) >= self.max_positions:
