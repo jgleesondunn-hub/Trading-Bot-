@@ -150,26 +150,56 @@ class PaperBroker:
 def run_cycle(broker, data_map, symbols):
     events, prices = [], {}
     signals = {}
+
     for symbol in symbols:
         df = data_map.get(symbol)
         if df is None or df.empty:
             continue
+
         sig = build_signal(df)
         signals[symbol] = sig
         prices[symbol] = float(df["Close"].iloc[-1])
-    if broker.daily_stop_hit(prices):
+
+    # Check daily loss limit
+    daily_limit_hit = broker.daily_stop_hit(prices)
+
+    # Always manage existing positions
+    for symbol in list(broker.positions.keys()):
+        if symbol not in prices:
+            continue
+
+        pos = broker.positions[symbol]
+        price = prices[symbol]
+        sig = signals.get(symbol, {})
+
+        if price <= pos["stop"] or sig.get("action") == "EXIT":
+            reason = (
+                "Stop loss"
+                if price <= pos["stop"]
+                else sig.get("reason", "Exit signal")
+            )
+            events.append(broker.close(symbol, price, reason))
+
+    # Do not open new positions after daily loss limit
+    if daily_limit_hit:
         return events
+
+    # Evaluate new entries
     for symbol, sig in signals.items():
-        if symbol in broker.positions:
-            pos = broker.positions[symbol]
-            price = prices[symbol]
-            if price <= pos["stop"] or sig["action"] == "EXIT":
-                events.append(broker.close(symbol, price, "Stop loss" if price <= pos["stop"] else sig["reason"]))
-    for symbol, sig in signals.items():
-        if sig["action"] == "BUY" and symbol not in broker.positions:
-            event = broker.open(symbol, sig["price"], sig.get("atr", sig["price"] * .01), sig["reason"])
+        if (
+            sig["action"] == "BUY"
+            and symbol not in broker.positions
+        ):
+            event = broker.open(
+                symbol,
+                sig["price"],
+                sig.get("atr", sig["price"] * 0.01),
+                sig["reason"]
+            )
+
             if event:
                 events.append(event)
+
     return events
 
 def performance_summary(broker, trades):
