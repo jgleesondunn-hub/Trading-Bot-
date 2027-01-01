@@ -233,6 +233,52 @@ def run_cycle(broker, data_map, symbols):
     return events
 
 def performance_summary(broker, trades):
-    closed = [t for t in trades if t.get("side") == "SELL/CLOSE"]
-    return {"equity": broker.equity(), "realized": broker.realized,
-            "closed_trades": len(closed)}
+    closed = [
+        t for t in trades
+        if t.get("side") == "SELL/CLOSE"
+    ]
+
+    profits = [t["pnl"] for t in closed if t["pnl"] > 0]
+    losses = [t["pnl"] for t in closed if t["pnl"] < 0]
+
+    total_wins = len(profits)
+    total_losses = len(losses)
+    total_closed = len(closed)
+
+    gross_profit = sum(profits)
+    gross_loss = abs(sum(losses))
+
+    win_rate = (
+        total_wins / total_closed * 100
+        if total_closed else 0
+    )
+
+    profit_factor = (
+        gross_profit / gross_loss
+        if gross_loss > 0 else None
+    )
+
+    average_win = (
+        gross_profit / total_wins
+        if total_wins else 0
+    )
+
+    average_loss = (
+        gross_loss / total_losses
+        if total_losses else 0
+    )
+
+    total_fees = sum(t.get("fees", 0) for t in closed)
+
+    return {
+        "equity": broker.equity(),
+        "realized": broker.realized,
+        "closed_trades": total_closed,
+        "winning_trades": total_wins,
+        "losing_trades": total_losses,
+        "win_rate": round(win_rate, 2),
+        "average_win": round(average_win, 2),
+        "average_loss": round(average_loss, 2),
+        "profit_factor": round(profit_factor, 2) if profit_factor is not None else None,
+        "total_fees": round(total_fees, 2)
+    }
