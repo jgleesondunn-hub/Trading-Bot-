@@ -125,22 +125,38 @@ class PaperBroker:
                 "pnl": net, "reason": reason}
 
     def open(self, symbol, price, atr, reason):
-        if symbol in self.positions or len(self.positions) >= self.max_positions:
-            return None
-        equity = self.equity()
-        risk_amount = equity * self.risk_pct
-        stop_distance = max(atr * 2, price * 0.002)
-        qty = min(risk_amount / stop_distance, self.cash / (price * 1.001))
-        if not np.isfinite(qty) or qty <= 0:
-            return None
-        fee = qty * price * 0.001
-        self.cash -= qty * price + fee
-        self.positions[symbol] = {"qty": float(qty), "entry": float(price),
-                                  "stop": float(price - stop_distance),
-                                  "opened": datetime.now(timezone.utc).isoformat()}
-        return {"time": datetime.now(timezone.utc).isoformat(), "symbol": symbol,
-                "side": "BUY", "qty": float(qty), "price": float(price),
-                "pnl": -fee, "reason": reason}
+    if symbol in self.positions or len(self.positions) >= self.max_positions:
+        return None
+
+    equity = self.equity()
+    risk_amount = equity * self.risk_pct
+    stop_distance = max(atr * 2, price * 0.002)
+
+    qty = min(risk_amount / stop_distance, self.cash / (price * 1.001))
+
+    if not np.isfinite(qty) or qty <= 0:
+        return None
+
+    fee = qty * price * 0.001
+    self.cash -= qty * price + fee
+
+    self.positions[symbol] = {
+        "qty": float(qty),
+        "entry": float(price),
+        "stop": float(price - stop_distance),
+        "entry_fee": float(fee),
+        "opened": datetime.now(timezone.utc).isoformat()
+    }
+
+    return {
+        "time": datetime.now(timezone.utc).isoformat(),
+        "symbol": symbol,
+        "side": "BUY",
+        "qty": float(qty),
+        "price": float(price),
+        "pnl": -fee,
+        "reason": reason
+    }
 
     def to_dict(self):
         return {"cash": self.cash, "starting_cash": self.starting_cash,
